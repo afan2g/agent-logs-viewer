@@ -320,7 +320,7 @@ function hitsSection() {
     return frag;
   }
   if (hits.error) {
-    frag.append(h('div', { class: 'list-note', text: "Message search failed. Check that the server is still running." }));
+    frag.append(h('div', { class: 'list-note', text: 'Message search failed. Check that the viewer is still running.' }));
     return frag;
   }
   if (!hits.hits.length) {
@@ -440,7 +440,7 @@ async function loadIndex() {
     if (d.progress.running) delay = 1000;
   } catch {
     status.classList.add('is-error');
-    status.textContent = 'Server not reachable. Is "node server.mjs" still running?';
+    status.textContent = 'The viewer has stopped. Start it again and this page reconnects.';
     delay = 4000;
   }
   if (!document.hidden) indexTimer = setTimeout(loadIndex, delay);
@@ -1394,6 +1394,26 @@ function wire() {
     if (state.cur?.data) pollSession();
   });
 }
+
+// The server stops itself once no tab is left open. This socket is how it
+// knows this one is; nothing is ever sent over it. If the server goes away the
+// page keeps trying, so it comes back to life when the viewer is restarted.
+let serverUp = true;
+function holdOpen() {
+  const ws = new WebSocket(`ws://${location.host}/api/alive`);
+  ws.addEventListener('open', () => {
+    if (serverUp) return;
+    serverUp = true;
+    loadIndex();
+  });
+  ws.addEventListener('close', () => {
+    setTimeout(holdOpen, 2000);
+    if (!serverUp) return;
+    serverUp = false;
+    loadIndex(); // shows "stopped" now rather than at the next poll
+  });
+}
+holdOpen();
 
 wire();
 renderSidebar();

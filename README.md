@@ -8,6 +8,23 @@ has grown.
 ## Run it
 
 ```sh
+bunx agent-logs-viewer
+```
+
+This starts the viewer and opens it in your browser, from any directory. It
+needs a one-time setup in this checkout:
+
+```sh
+bun link
+```
+
+`bun link` puts an `agent-logs-viewer` command on your PATH that points at this
+folder, so it always runs the code that is checked out here. Typing
+`agent-logs-viewer` without `bunx` does the same thing. `bun unlink` removes it.
+
+Without the setup, or without Bun, run it from this folder:
+
+```sh
 node server.mjs --open
 ```
 
@@ -19,7 +36,16 @@ There is nothing to install and no build step.
 | --- | --- | --- |
 | `--port <n>` | `4777` (or `$PORT`) | Port to listen on |
 | `--host <addr>` | `127.0.0.1` | Address to bind |
-| `--open` | off | Open the page in your browser |
+| `--no-open` | | Start the server without opening a browser |
+| `--keep-running` | | Don't stop when the last tab closes |
+
+The viewer stops by itself about five seconds after you close its last tab, or
+at once with Ctrl+C. Reloading the page doesn't stop it. If it is already
+running, the command opens the running copy instead of starting a second one.
+
+This package is not on npm. If `bunx agent-logs-viewer` ever starts downloading
+something, the link is gone and `bunx` is looking the name up on npm instead:
+stop it and run `bun link` again.
 
 The first start reads every log once (about five seconds for 1.4 GB here) and
 caches a small index in `~/.cache/agent-logs-viewer`. Later starts only read
@@ -84,6 +110,9 @@ with everyone who can reach that address.
   to see it.
 - A Claude Code session that was rewound shows the abandoned branch too, in
   the order it was written.
+- A background tab that the browser unloads to save memory (Chrome's Memory
+  Saver does this) counts as closed, so the viewer stops. Start it with
+  `--keep-running` if that gets in the way.
 
 ## Development
 
