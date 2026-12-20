@@ -64,6 +64,8 @@ what changed. Deleting that folder is always safe.
   it; the transcript opens at the latest prompt.
 - **Find in this session** highlights matches and dims prompts without one.
   It searches prompts, responses and tool-call summaries, not tool output.
+- Formulas written in LaTeX (`$...$`, `\(...\)`, `\[...\]`, `$$...$$`) are
+  typeset. A command the viewer doesn't know is shown as its source.
 - Tool calls and thinking are folded into one line between responses. Open a
   group to see the calls, and a call to see its input and output.
 - Subagent runs are hidden from the list until you tick **Subagent runs**. A
@@ -117,7 +119,7 @@ with everyone who can reach that address.
 ## Development
 
 ```sh
-npm test        # node --test: parsers, project grouping, markdown renderer
+npm test        # node --test: parsers, project grouping, markdown and math rendering
 ```
 
 ```
@@ -127,5 +129,5 @@ lib/codex.mjs       Codex log parser
 lib/agy.mjs         Antigravity log parser
 lib/store.mjs       index, cache, open sessions, search
 lib/projects.mjs    session folder -> project
-public/             the page (plain JS and CSS)
+public/             the page (plain JS and CSS); md.js renders Markdown, tex.js math
 ```

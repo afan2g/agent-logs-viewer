@@ -3,7 +3,10 @@
 // Safe by construction: every piece of source text is HTML-escaped before it
 // reaches the output, and the only markup emitted is the fixed set of tags
 // written in this file. Raw HTML in the source is shown literally. Links are
-// only made clickable for http(s) and mailto.
+// only made clickable for http(s) and mailto. Formulas go through tex.js, which
+// follows the same rule.
+
+import { texToMathML } from './tex.js';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ESC[c]);
@@ -14,6 +17,42 @@ const FENCE_RE = /^(\s*)(`{3,}|~{3,})\s*([^\s`]*)/;
 const HEADING_RE = /^\s{0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/;
 const HR_RE = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
 const TABLE_SEP_RE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
+
+// LaTeX as agents write it: \( … \) and $ … $ inside a sentence, \[ … \] and
+// $$ … $$ on lines of their own.
+const MATH_OPEN_RE = /^\s*(\\\[|\$\$)/;
+const MATH_ENV_RE = /^\s*\\begin\{((?:equation|align|gather|multline|eqnarray|alignat|flalign)\*?)\}/;
+const MATH_INLINE_RE = /\\\[([\s\S]+?)\\\]|\$\$([\s\S]+?)\$\$|\\\(([\s\S]+?)\\\)|(?<![\w$\\])\$(?![\s$])([^$\n]+?)(?<![\s\\])\$(?![\w$])/g;
+const MATH_MAX_LINES = 200;
+
+// Dollar signs and escaped brackets are also ordinary punctuation ("$5 to
+// $10", "\[1\]"), so inside a sentence a formula has to look like one.
+const isProse = (tex) => /[A-Za-z]{2,}\s+[A-Za-z]{2,}/.test(tex) && !/[\\^_{}]/.test(tex);
+const hasMathSign = (tex) => /[\\^_=+<>]/.test(tex);
+
+/** A formula that starts at lines[i] and has those lines to itself: { tex, next }, or null. */
+function mathBlock(lines, i) {
+  const open = MATH_OPEN_RE.exec(lines[i]);
+  const env = open ? null : MATH_ENV_RE.exec(lines[i]);
+  if (!open && !env) return null;
+  const close = env ? `\\end{${env[1]}}` : open[1] === '$$' ? '$$' : '\\]';
+  let body = '';
+  for (let k = i; k < lines.length && k - i < MATH_MAX_LINES; k++) {
+    const line = k === i && open ? lines[k].slice(open[0].length) : lines[k];
+    if (k > i && !line.trim()) return null; // a formula has no blank lines
+    const at = line.indexOf(close, k === i && env ? env[0].length : 0);
+    if (at === -1) {
+      body += line + '\n';
+      continue;
+    }
+    // Anything but closing punctuation after it means this is a sentence, not a formula.
+    const rest = line.slice(at + close.length).trim();
+    if (rest && !/^[.,;:]$/.test(rest)) return null;
+    const tex = (body + line.slice(0, at) + (env ? close : '')).trim();
+    return tex ? { tex, next: k + 1 } : null;
+  }
+  return null;
+}
 
 const indentOf = (line) => {
   let n = 0;
@@ -38,7 +77,16 @@ function inlinePass(src, stash, links) {
 
   // Code spans first: nothing inside them is markup.
   s = s.replace(/(`+)(?!`)([\s\S]*?[^`])\1(?!`)/g, (_, _t, code) => keep(`<code>${esc(code.replace(/\n/g, ' '))}</code>`));
-  s = s.replace(/\\([\\`*_{}[\]()#+\-.!~|>])/g, (_, ch) => keep(esc(ch)));
+  // Math next, ahead of the backslash escapes that would eat \( and \_.
+  s = s.replace(MATH_INLINE_RE, (all, bracket, dollars, paren, dollar) => {
+    const tex = bracket ?? dollars ?? paren ?? dollar;
+    if (tex.includes('\u0000') || !tex.trim()) return all;
+    if (bracket !== undefined ? !hasMathSign(tex) : dollars === undefined && isProse(tex)) return all;
+    const display = bracket !== undefined || dollars !== undefined;
+    const html = texToMathML(tex, display);
+    return keep(display ? `<span class="math-block">${html}</span>` : html);
+  });
+  s = s.replace(/\\([\\`*_{}[\]()#+\-.!~|>$])/g, (_, ch) => keep(esc(ch)));
 
   if (links) {
     s = s.replace(/(!?)\[((?:[^[\]\\]|\\.)*)\]\(\s*<?([^\s)>]+)>?(?:\s+"[^"]*")?\s*\)/g, (_, bang, label, url) => {
@@ -106,11 +154,14 @@ function splitRow(line) {
   return cells;
 }
 
-function isBlockStart(line, next) {
+function isBlockStart(lines, i) {
+  const line = lines[i];
+  const next = lines[i + 1];
   return (
     FENCE_RE.test(line) || HEADING_RE.test(line) || HR_RE.test(line) || /^\s{0,3}>/.test(line) ||
     (LIST_RE.test(line) && LIST_RE.exec(line)[3] !== undefined) ||
-    (line.includes('|') && next !== undefined && TABLE_SEP_RE.test(next) && next.includes('-'))
+    (line.includes('|') && next !== undefined && TABLE_SEP_RE.test(next) && next.includes('-')) ||
+    mathBlock(lines, i) !== null
   );
 }
 
@@ -154,7 +205,7 @@ function renderList(lines, start, depth) {
       if (ind > base + 1) {
         content.push(l.slice(Math.min(l.length - l.trimStart().length, contentIndent)));
         i++;
-      } else if (LIST_RE.test(l) || isBlockStart(l, lines[i + 1])) {
+      } else if (LIST_RE.test(l) || isBlockStart(lines, i)) {
         break;
       } else {
         content.push(l.trim()); // lazy continuation of the item's paragraph
@@ -217,6 +268,14 @@ function renderBlocks(src, depth) {
       continue;
     }
 
+    // Before the rest: inside a formula a lone "=", "+" or "- x" line is not Markdown.
+    const math = mathBlock(lines, i);
+    if (math) {
+      out += `<div class="math-block">${texToMathML(math.tex, true)}</div>\n`;
+      i = math.next;
+      continue;
+    }
+
     const heading = HEADING_RE.exec(line);
     if (heading) {
       const n = heading[1].length;
@@ -233,7 +292,7 @@ function renderBlocks(src, depth) {
 
     if (/^\s{0,3}>/.test(line)) {
       const quote = [];
-      while (i < lines.length && lines[i].trim() && (/^\s{0,3}>/.test(lines[i]) || !isBlockStart(lines[i], lines[i + 1]))) {
+      while (i < lines.length && lines[i].trim() && (/^\s{0,3}>/.test(lines[i]) || !isBlockStart(lines, i))) {
         quote.push(lines[i].replace(/^\s{0,3}>\s?/, ''));
         i++;
       }
@@ -266,7 +325,7 @@ function renderBlocks(src, depth) {
 
     const para = [line.trim()];
     i++;
-    while (i < lines.length && lines[i].trim() && !isBlockStart(lines[i], lines[i + 1])) {
+    while (i < lines.length && lines[i].trim() && !isBlockStart(lines, i)) {
       para.push(lines[i].trim());
       i++;
     }

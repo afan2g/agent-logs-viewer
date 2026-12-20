@@ -89,3 +89,53 @@ test('pathological input finishes quickly', () => {
   renderMarkdown(Array.from({ length: 400 }, (_, i) => ' '.repeat(i * 2) + '- x').join('\n'));
   assert.ok(Date.now() - t0 < 3000, `took ${Date.now() - t0}ms`);
 });
+
+test('math: a display formula spread over lines is one formula', () => {
+  const html = renderMarkdown('So:\n\n\\[\n\\text{Total cost}\n=\n\\text{Fixed cost}\n+\n\\alpha\\,x\n- \\beta\\,y\n\\]\n\nThen more.');
+  assert.equal((html.match(/<math display="block">/g) || []).length, 1);
+  assert.match(html, /<p>So:<\/p>\n<div class="math-block"><math display="block"><mtext>Total cost<\/mtext><mo>=<\/mo>/);
+  assert.match(html, /<p>Then more.<\/p>/);
+  assert.ok(!/<ul>|<h\d>|\\/.test(html), html);
+});
+
+test('math: display forms', () => {
+  assert.match(renderMarkdown('$$\nE = mc^2\n$$'), /^<div class="math-block"><math display="block"><mi>E<\/mi>/);
+  assert.match(renderMarkdown('\\[ a + b \\]'), /^<div class="math-block"><math display="block">/);
+  assert.match(renderMarkdown('$$x^2$$.'), /^<div class="math-block"><math display="block"><msup>/);
+  // Straight after a paragraph line, with no blank line between.
+  assert.match(renderMarkdown('Thus:\n\\[\nx = 1\n\\]\nand so on'), /<p>Thus:<\/p>\n<div class="math-block">.*<\/div>\n<p>and so on<\/p>/);
+  // Inside a sentence.
+  assert.match(renderMarkdown('we get \\[ x = 1 \\] here'), /<p>we get <span class="math-block"><math display="block">.*<\/span> here<\/p>/);
+  assert.match(renderMarkdown('\\begin{align}\na &= b \\\\\nc &= d\n\\end{align}'), /^<div class="math-block"><math display="block"><mtable class="tex-aligned" displaystyle="true">/);
+  assert.match(renderMarkdown('- step:\n  \\[\n  x = 1\n  \\]\n- next'), /<li>step:\n<div class="math-block"><math display="block">.*<\/li>\n<li>next<\/li>/);
+});
+
+test('math: inline forms', () => {
+  assert.match(renderMarkdown('\\(\\alpha\\) controls it'), /<p><math><mi>α<\/mi><\/math> controls it<\/p>/);
+  assert.match(renderMarkdown('fit is $R^2$, with $\\|v\\| \\ge 2\\text{m}$.'), /fit is <math><msup><mi>R<\/mi><mn>2<\/mn><\/msup><\/math>, with <math><mo stretchy="false">‖<\/mo>/);
+  assert.match(renderMarkdown('where $x$ is small'), /where <math><mi>x<\/mi><\/math> is small/);
+  // Underscores and stars inside a formula are not emphasis.
+  const html = renderMarkdown('so $a_i * b_j * c_k$ and *really* so');
+  assert.equal((html.match(/<em>/g) || []).length, 1);
+  assert.match(html, /<msub><mi>a<\/mi><mi>i<\/mi><\/msub><mo>∗<\/mo>/);
+});
+
+test('math: money, shell variables and escaped brackets are left alone', () => {
+  for (const src of [
+    'costs $5 to $10 a month', 'between $5-$10', 'a $20/mo plan vs. a $25/mo plan', '$3, $4, and $5', 'set $HOME and $PATH', 'use "$HOME"/bin and "$PATH"',
+    'US$5,000 and then $6', 'paid \\$5 and \\$10', 'run $(pwd) then $(ls)', 'only one $ here',
+  ]) {
+    assert.ok(!renderMarkdown(src).includes('<math'), src);
+  }
+  assert.equal(renderMarkdown('paid \\$5 and \\$10'), '<p>paid $5 and $10</p>\n');
+  assert.equal(renderMarkdown('see \\[1\\] and \\[sic\\] and \\[x\\]'), '<p>see [1] and [sic] and [x]</p>\n');
+  assert.equal(renderMarkdown('\\[1\\] Smith 2020'), '<p>[1] Smith 2020</p>\n');
+  assert.equal(renderMarkdown('\\(see below\\)'), '<p>(see below)</p>\n');
+  assert.equal(renderMarkdown('$$ is the shell PID'), '<p>$$ is the shell PID</p>\n');
+});
+
+test('math: code is never math', () => {
+  assert.ok(!renderMarkdown('`$x^2$` and ``\\(y\\)``').includes('<math'));
+  assert.ok(!renderMarkdown('```\n$$\nx^2\n$$\n\\[ y \\]\n```').includes('<math'));
+  assert.match(renderMarkdown('$a `b` c$'), /<code>b<\/code>/);
+});

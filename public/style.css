@@ -541,7 +541,7 @@ button, input { font: inherit; color: inherit; }
 .md { font-size: 15.5px; line-height: 1.62; overflow-wrap: break-word; }
 .md > :first-child { margin-top: 0; }
 .md > :last-child { margin-bottom: 0; }
-.md > p, .md > ul, .md > ol, .md > blockquote, .md > h1, .md > h2, .md > h3, .md > h4, .md > h5, .md > h6 { max-width: 74ch; }
+.md > p, .md > ul, .md > ol, .md > blockquote, .md > h1, .md > h2, .md > h3, .md > h4, .md > h5, .md > h6, .md > .math-block { max-width: 74ch; }
 
 .md p { margin: 0 0 0.85em; }
 .md h1, .md h2, .md h3, .md h4, .md h5, .md h6 { margin: 1.45em 0 0.5em; line-height: 1.3; font-weight: 650; }
@@ -602,6 +602,25 @@ button, input { font: inherit; color: inherit; }
 .md th:last-child, .md td:last-child { padding-right: 0; }
 .md .al-r { text-align: right; }
 .md .al-c { text-align: center; }
+
+/* Formulas (MathML from tex.js). Words inside them use the reading face so
+   they sit with the surrounding text; symbols use the system's math font. */
+.md math { font-size: 1.06em; }
+.md mtext { font-family: var(--sans); }
+.md .math-block { display: block; margin: 0.95em 0; padding: 2px 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.md .tex-b { font-weight: bold; }
+.md .tex-i { font-style: italic; }
+.md .tex-sf { font-family: var(--sans); }
+.md .tex-tt { font-family: var(--mono); }
+.md .tex-boxed { border: 1px solid currentColor; padding: 0.2em 0.35em; }
+.md .tex-unknown { font-family: var(--mono); font-size: 0.85em; color: var(--muted); }
+.md mtd.tex-l { text-align: left; }
+.md mtd.tex-r { text-align: right; }
+.md .tex-aligned > mtr > mtd { padding: 0.3em 0; }
+.md .tex-aligned > mtr > mtd.tex-r + mtd.tex-l + mtd.tex-r { padding-left: 2em; }
+.md .tex-gathered > mtr > mtd { padding: 0.3em 0; }
+.md .tex-cases > mtr > mtd { padding: 0.2em 0.9em 0.2em 0; }
+.md .tex-substack > mtr > mtd { padding: 0; }
 
 /* ---- folded work: tool calls, thinking, notifications -------------------- */
 
