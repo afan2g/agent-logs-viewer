@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Agent logs</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div id="app" class="app">
+    <aside id="sidebar" class="sidebar" aria-label="Sessions">
+      <div class="side-top">
+        <div class="picker">
+          <button id="project-btn" class="project-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="project-pop">
+            <span class="project-btn-text">
+              <span id="project-name" class="project-name">All projects</span>
+              <span id="project-path" class="project-path"></span>
+            </span>
+            <svg class="chev" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div id="project-pop" class="pop" hidden>
+            <input id="project-filter" class="field" type="search" placeholder="Filter projects" aria-label="Filter projects" autocomplete="off" spellcheck="false">
+            <ul id="project-list" class="project-list" role="listbox" aria-label="Projects"></ul>
+          </div>
+        </div>
+        <div id="agents" class="agents" role="group" aria-label="Show sessions from"></div>
+        <input id="q" class="field" type="search" placeholder="Search titles and messages" aria-label="Search titles and messages" autocomplete="off" spellcheck="false">
+      </div>
+
+      <div id="sessions" class="sessions"></div>
+
+      <div class="side-foot">
+        <label class="check"><input type="checkbox" id="show-sub"> <span>Subagent runs</span> <span id="n-sub" class="count"></span></label>
+        <label class="check" id="dup-row" hidden><input type="checkbox" id="show-dup"> <span>Imports that duplicate a session</span> <span id="n-dup" class="count"></span></label>
+        <div class="foot-line">
+          <span id="index-status" class="status" role="status"></span>
+          <button id="theme-btn" class="link-btn" type="button">Theme: auto</button>
+        </div>
+      </div>
+    </aside>
+
+    <main id="main" class="main">
+      <header id="head" class="head" hidden>
+        <div class="head-row">
+          <button id="side-toggle" class="icon-btn only-narrow" type="button" aria-label="Show sessions">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </button>
+          <h1 id="title" class="title"></h1>
+        </div>
+        <div id="meta" class="meta"></div>
+        <div class="tools">
+          <div class="find">
+            <input id="find" class="field" type="search" placeholder="Find in this session" aria-label="Find in this session" autocomplete="off" spellcheck="false">
+            <span id="find-count" class="find-count" role="status"></span>
+            <button id="find-prev" class="icon-btn" type="button" aria-label="Previous match" disabled>
+              <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 7.5 6 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button id="find-next" class="icon-btn" type="button" aria-label="Next match" disabled>
+              <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+          <button id="expand-btn" class="btn" type="button" aria-pressed="false">Expand tool calls</button>
+          <button id="copy-path" class="btn" type="button">Copy log path</button>
+          <button id="outline-toggle" class="btn only-mid" type="button">Prompts</button>
+        </div>
+      </header>
+
+      <div id="scroll" class="scroll" tabindex="-1">
+        <div id="transcript" class="transcript"></div>
+        <div id="blank" class="blank">
+          <button id="side-toggle-blank" class="btn only-narrow" type="button">Show sessions</button>
+          <p id="blank-text">Pick a session to read it.</p>
+          <p class="blank-hint">Every prompt in the session is listed on the right, so you can jump back to any earlier response.</p>
+        </div>
+      </div>
+    </main>
+
+    <nav id="outline" class="outline" aria-label="Prompts in this session">
+      <div class="outline-head">
+        <span id="outline-title" class="outline-title">Prompts</span>
+        <span class="outline-jump">
+          <button id="go-first" class="link-btn" type="button">First</button>
+          <button id="go-last" class="link-btn" type="button">Latest</button>
+        </span>
+      </div>
+      <ol id="outline-list" class="outline-list"></ol>
+    </nav>
+  </div>
+</body>
+</html>

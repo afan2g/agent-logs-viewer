@@ -1,0 +1,14 @@
+{
+  "name": "agent-logs-viewer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local viewer for Claude Code, Codex and Antigravity session logs",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
